@@ -1,0 +1,1896 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="theme-color" content="#282a36" />
+<title>JSON Viewer</title>
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" href="./icon-192.png" type="image/png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<style>
+  :root {
+    --bg: #1e1f29;
+    --bg-elev: #282a36;
+    --fg: #f8f8f2;
+    --muted: #8a8d98;
+    --accent: #bd93f9;
+    --accent-2: #ff79c6;
+    --border: #3a3c4a;
+    --code-bg: #21222c;
+    --link: #8be9fd;
+    --quote: #6272a4;
+    --selection: #44475a;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  /* ---------- Themes ---------- */
+  [data-theme="dracula"] {
+    --bg:#282a36; --bg-elev:#21222c; --fg:#f8f8f2; --muted:#6272a4;
+    --accent:#bd93f9; --accent-2:#ff79c6; --border:#44475a;
+    --code-bg:#21222c; --link:#8be9fd; --quote:#6272a4; --selection:#44475a;
+  }
+  [data-theme="monokai"] {
+    --bg:#272822; --bg-elev:#1e1f1c; --fg:#f8f8f2; --muted:#75715e;
+    --accent:#a6e22e; --accent-2:#f92672; --border:#3e3d32;
+    --code-bg:#1e1f1c; --link:#66d9ef; --quote:#75715e; --selection:#49483e;
+  }
+  [data-theme="nord"] {
+    --bg:#2e3440; --bg-elev:#3b4252; --fg:#eceff4; --muted:#7b88a1;
+    --accent:#88c0d0; --accent-2:#b48ead; --border:#434c5e;
+    --code-bg:#3b4252; --link:#81a1c1; --quote:#5e81ac; --selection:#434c5e;
+  }
+  [data-theme="solarized-dark"] {
+    --bg:#002b36; --bg-elev:#073642; --fg:#eee8d5; --muted:#586e75;
+    --accent:#268bd2; --accent-2:#d33682; --border:#0e4150;
+    --code-bg:#073642; --link:#2aa198; --quote:#586e75; --selection:#0e4150;
+  }
+  [data-theme="solarized-light"] {
+    --bg:#fdf6e3; --bg-elev:#eee8d5; --fg:#073642; --muted:#93a1a1;
+    --accent:#268bd2; --accent-2:#d33682; --border:#d8d2bf;
+    --code-bg:#eee8d5; --link:#2aa198; --quote:#93a1a1; --selection:#e3dcc4;
+  }
+  [data-theme="one-dark"] {
+    --bg:#282c34; --bg-elev:#21252b; --fg:#abb2bf; --muted:#5c6370;
+    --accent:#61afef; --accent-2:#c678dd; --border:#3a3f4b;
+    --code-bg:#21252b; --link:#56b6c2; --quote:#5c6370; --selection:#3e4451;
+  }
+  [data-theme="github-light"] {
+    --bg:#ffffff; --bg-elev:#f6f8fa; --fg:#1f2328; --muted:#656d76;
+    --accent:#0969da; --accent-2:#cf222e; --border:#d0d7de;
+    --code-bg:#f6f8fa; --link:#0969da; --quote:#656d76; --selection:#bfdcff;
+  }
+  [data-theme="github-dark"] {
+    --bg:#0d1117; --bg-elev:#161b22; --fg:#e6edf3; --muted:#8b949e;
+    --accent:#2f81f7; --accent-2:#f85149; --border:#30363d;
+    --code-bg:#161b22; --link:#2f81f7; --quote:#8b949e; --selection:#264f78;
+  }
+  [data-theme="gruvbox"] {
+    --bg:#282828; --bg-elev:#1d2021; --fg:#ebdbb2; --muted:#928374;
+    --accent:#fabd2f; --accent-2:#fb4934; --border:#3c3836;
+    --code-bg:#1d2021; --link:#83a598; --quote:#928374; --selection:#3c3836;
+  }
+  [data-theme="rose-pine"] {
+    --bg:#191724; --bg-elev:#1f1d2e; --fg:#e0def4; --muted:#6e6a86;
+    --accent:#c4a7e7; --accent-2:#eb6f92; --border:#26233a;
+    --code-bg:#1f1d2e; --link:#9ccfd8; --quote:#6e6a86; --selection:#26233a;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--fg);
+    background: var(--bg);
+    transition: background .25s ease, color .25s ease;
+    overflow: hidden;
+  }
+  ::selection { background: var(--selection); }
+
+  /* ---------- Layout ---------- */
+  .app {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: auto 1fr;
+    height: 100vh;
+    position: relative;
+  }
+
+  header.bar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    z-index: 5;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, opacity .15s;
+  }
+  .icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .icon-btn:disabled { opacity: .4; cursor: default; }
+  .icon-btn:disabled:hover { color: var(--fg); border-color: var(--border); }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  /* ---------- Sidebar (Files + Outline) ---------- */
+  aside.toc {
+    width: 300px;
+    background: var(--bg-elev);
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: width .2s ease;
+    min-width: 0;
+  }
+  aside.toc.collapsed {
+    width: 0;
+    border-right-width: 0;
+  }
+  aside.toc .sb-section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  aside.toc .sb-section.files {
+    flex: 0 1 auto;
+    max-height: 45%;
+    border-bottom: 1px solid var(--border);
+  }
+  aside.toc .sb-section.outline {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  aside.toc .files-list a {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    padding-left: 10px;
+  }
+  aside.toc .toc-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px 10px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  aside.toc .toc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0 6px 16px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  aside.toc .toc-list li { margin: 0; }
+  aside.toc .toc-list a {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    color: var(--fg);
+    text-decoration: none;
+    font-size: 13px;
+    font-family: var(--mono);
+    line-height: 1.4;
+    border-left: 2px solid transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  aside.toc .toc-list a:hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+  }
+  aside.toc .toc-list a.active {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    border-left-color: var(--accent);
+  }
+  aside.toc .toc-list a .ol-key { overflow: hidden; text-overflow: ellipsis; }
+  aside.toc .toc-list a .ol-type {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  aside.toc .toc-list .toc-more { color: var(--muted); font-style: italic; padding: 6px 12px; font-size: 12px; }
+  aside.toc .toc-list::-webkit-scrollbar { width: 8px; }
+  aside.toc .toc-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+  aside.toc .toc-list::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; letter-spacing: .2px;
+  }
+  .brand .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+  .brand small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .filename {
+    color: var(--muted); font-family: var(--mono); font-size: 13px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    max-width: 28vw;
+  }
+  .spacer { flex: 1; }
+
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .controls button, .controls label.btn {
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font: inherit; font-size: 13px;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .controls button:hover, .controls label.btn:hover {
+    border-color: var(--accent); color: var(--accent);
+  }
+  .controls button:disabled { opacity: .4; cursor: default; }
+  .controls button:disabled:hover { border-color: var(--border); color: var(--fg); }
+  .controls select {
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 7px 10px;
+    border-radius: var(--radius);
+    font: inherit; font-size: 13px;
+    cursor: pointer;
+  }
+  .controls select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* ---------- Main view ---------- */
+  main.view {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  /* Sub-toolbar above the tree */
+  .subbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-elev) 60%, var(--bg));
+    flex-shrink: 0;
+  }
+  .subbar.hidden { display: none; }
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    max-width: 520px;
+    display: flex;
+    align-items: center;
+  }
+  .search-wrap svg {
+    position: absolute; left: 10px;
+    width: 15px; height: 15px; color: var(--muted);
+    pointer-events: none;
+  }
+  #search {
+    width: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 7px 10px 7px 32px;
+    font: inherit; font-size: 13px;
+    font-family: var(--mono);
+  }
+  #search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .search-count {
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .subbar .sep { width: 1px; height: 22px; background: var(--border); }
+  .subbar .mini {
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font: inherit; font-size: 12.5px;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .subbar .mini:hover { border-color: var(--accent); color: var(--accent); }
+  .subbar .mini.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .subbar .mini svg { width: 15px; height: 15px; vertical-align: -3px; }
+
+  .scroll {
+    flex: 1;
+    overflow: auto;
+    padding: 22px 24px 80px;
+    scroll-behavior: smooth;
+  }
+  .scroll::-webkit-scrollbar { height: 11px; width: 11px; }
+  .scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+  .scroll::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* ---------- Empty state ---------- */
+  .empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 16px;
+    height: calc(100vh - 220px);
+    color: var(--muted); text-align: center;
+  }
+  .empty .glyph {
+    width: 96px; height: 96px;
+    border: 2px dashed var(--border);
+    border-radius: 22px;
+    display: grid; place-items: center;
+    color: var(--accent);
+  }
+  .empty .glyph svg { width: 44px; height: 44px; }
+  .empty h2 { color: var(--fg); margin: 0; font-weight: 600; }
+  .empty p { margin: 0; max-width: 440px; }
+  .empty .hint { font-family: var(--mono); font-size: 12px; opacity: .8; }
+
+  /* ---------- Parse-error panel ---------- */
+  .err {
+    max-width: 760px; margin: 8px auto;
+    background: color-mix(in srgb, var(--accent-2) 9%, var(--bg-elev));
+    border: 1px solid var(--accent-2);
+    border-left: 4px solid var(--accent-2);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    box-shadow: var(--shadow);
+  }
+  .err h3 { margin: 0 0 8px; color: var(--accent-2); font-size: 15px; }
+  .err p { margin: 0 0 10px; color: var(--fg); font-size: 14px; }
+  .err pre {
+    margin: 0; padding: 12px 14px;
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; overflow-x: auto;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+  }
+  .err pre .errline { background: color-mix(in srgb, var(--accent-2) 22%, transparent); display: inline-block; min-width: 100%; }
+  .err pre .caret { color: var(--accent-2); font-weight: 700; }
+
+  /* ---------- Drop overlay ---------- */
+  .drop-overlay {
+    position: fixed; inset: 0;
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 4px dashed var(--accent);
+    z-index: 100;
+    display: none;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .drop-overlay.show { display: flex; }
+  .drop-overlay .panel { text-align: center; color: var(--fg); }
+  .drop-overlay h1 { font-size: 28px; margin: 0 0 6px; }
+  .drop-overlay p { color: var(--muted); margin: 0; }
+
+  /* ---------- JSON tree ---------- */
+  .tree {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.55;
+    max-width: 100%;
+  }
+  .node { position: relative; }
+  .node > .children {
+    margin-left: 0;
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+  }
+  .node.collapsed > .children,
+  .node.collapsed > .closing { display: none; }
+  .node:not(.collapsed) > .row > .preview,
+  .node:not(.collapsed) > .row > .close-inline { display: none; }
+
+  .row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    padding: 1px 0;
+    border-radius: 5px;
+    position: relative;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .node.container > .row { cursor: pointer; }
+  .row:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .closing { padding-left: 0; }
+
+  .caret {
+    flex-shrink: 0;
+    width: 16px;
+    color: var(--muted);
+    user-select: none;
+    transition: transform .12s ease;
+    display: inline-flex;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  .caret svg { width: 11px; height: 11px; }
+  .node:not(.collapsed) > .row > .caret { transform: rotate(90deg); }
+  .leaf > .row > .caret { visibility: hidden; }
+  .closing .caret { visibility: hidden; }
+
+  .k {
+    color: var(--accent);
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .k:hover { text-decoration: underline; }
+  .k.idx { color: var(--muted); }
+  .colon { color: var(--muted); margin-right: 6px; }
+  .punc { color: var(--muted); }
+  .preview { color: var(--muted); cursor: pointer; }
+  .preview .count { font-style: italic; }
+  .close-inline { color: var(--muted); }
+
+  .v { border-radius: 4px; }
+  .leaf .v { cursor: pointer; }
+  .v-string { color: var(--link); }
+  .v-number { color: var(--accent-2); }
+  .v-boolean { color: var(--accent-2); font-weight: 600; }
+  .v-null { color: var(--muted); font-style: italic; }
+
+  .row mark {
+    background: color-mix(in srgb, var(--accent) 38%, transparent);
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+
+  .row-copy {
+    flex-shrink: 0;
+    margin-left: 8px;
+    width: 22px; height: 20px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .12s, color .12s, border-color .12s;
+  }
+  .row:hover > .row-copy, .row-copy:focus-visible { opacity: 1; }
+  .row-copy:hover { color: var(--accent); border-color: var(--accent); }
+  .row-copy.copied { color: var(--accent); border-color: var(--accent); opacity: 1; }
+  .row-copy svg { width: 13px; height: 13px; }
+
+  /* ---------- Raw view ---------- */
+  .raw {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin: 0;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+    box-shadow: var(--shadow);
+    white-space: pre;
+    tab-size: 2;
+  }
+  .raw .tok-key { color: var(--accent); }
+  .raw .tok-string { color: var(--link); }
+  .raw .tok-number { color: var(--accent-2); }
+  .raw .tok-boolean { color: var(--accent-2); font-weight: 600; }
+  .raw .tok-null { color: var(--muted); font-style: italic; }
+  .raw .tok-punc { color: var(--muted); }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: var(--bg-elev); color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 10px 16px; border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    opacity: 0; transition: opacity .2s, transform .2s;
+    pointer-events: none;
+    z-index: 200;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+  @media (max-width: 720px) {
+    header.bar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+    .filename, .docstats { display: none; }
+    .controls .lbl { display: none; }
+    aside.toc { width: 260px; position: absolute; top: 0; bottom: 0; z-index: 4; box-shadow: var(--shadow); }
+    aside.toc.collapsed { width: 0; }
+  }
+
+  /* ---------- Doc stats (header) ---------- */
+  .docstats {
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* ---------- Help modal ---------- */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: color-mix(in srgb, #000 55%, transparent);
+    z-index: 150;
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--bg-elev);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    max-width: 500px;
+    width: 100%;
+    padding: 22px 26px 18px;
+    font-size: 14px;
+  }
+  .modal h2 { margin: 0 0 14px; font-size: 16px; font-weight: 700; letter-spacing: .02em; }
+  .modal dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    column-gap: 16px; row-gap: 8px;
+    margin: 0 0 16px;
+  }
+  .modal dt { font-family: var(--mono); color: var(--accent); white-space: nowrap; }
+  .modal dd { margin: 0; color: var(--fg); }
+  .modal .row { display: flex; justify-content: flex-end; }
+  .modal button {
+    background: transparent; color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: var(--radius);
+    cursor: pointer; font: inherit; font-size: 13px;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .modal button:hover { border-color: var(--accent); color: var(--accent); }
+  .modal button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+</style>
+</head>
+<body data-theme="dracula">
+  <div class="app">
+    <header class="bar">
+      <button id="toc-toggle" class="icon-btn" type="button" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar" aria-expanded="true" aria-controls="toc" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"/>
+          <line x1="9" y1="4" x2="9" y2="20"/>
+        </svg>
+      </button>
+      <button id="back" class="icon-btn" type="button" title="Back (Alt+Left)" aria-label="Back" hidden disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+      <div class="brand">
+        <span class="dot" aria-hidden="true"></span>
+        <span>JSON Viewer</span>
+        <small>drag &middot; drop &middot; explore</small>
+      </div>
+      <span class="filename" id="filename"></span>
+      <span class="docstats" id="docstats" aria-live="polite"></span>
+      <span class="spacer"></span>
+      <div class="controls">
+        <select id="theme" title="Color scheme">
+          <option value="dracula">Dracula</option>
+          <option value="monokai">Monokai</option>
+          <option value="nord">Nord</option>
+          <option value="one-dark">One Dark</option>
+          <option value="gruvbox">Gruvbox</option>
+          <option value="rose-pine">Rosé Pine</option>
+          <option value="solarized-dark">Solarized Dark</option>
+          <option value="solarized-light">Solarized Light</option>
+          <option value="github-dark">GitHub Dark</option>
+          <option value="github-light">GitHub Light</option>
+        </select>
+        <label class="btn" for="file"><span class="lbl">Open…</span></label>
+        <input id="file" type="file" accept=".json,.jsonc,.json5,.geojson,.ndjson,.webmanifest,.har,application/json" hidden />
+        <button id="folder" type="button" title="Open folder (browse all JSON files)"><span class="lbl">Folder…</span></button>
+        <button id="sample" type="button" title="Load sample">Sample</button>
+        <button id="export" type="button" title="Export to standalone HTML (Ctrl+S)" disabled>Export</button>
+      </div>
+    </header>
+
+    <aside class="toc collapsed" id="toc" aria-label="Sidebar">
+      <div class="sb-section files" id="files-section" hidden>
+        <div class="toc-header">Files</div>
+        <ul class="toc-list files-list" id="files-list"></ul>
+      </div>
+      <div class="sb-section outline">
+        <div class="toc-header">Outline</div>
+        <ul class="toc-list" id="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="view" id="view">
+      <div class="subbar hidden" id="subbar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="search" type="text" placeholder="Search keys & values… (Ctrl+F)" autocomplete="off" spellcheck="false" />
+        </div>
+        <span class="search-count" id="search-count"></span>
+        <span class="sep"></span>
+        <button class="mini" id="expand-all" type="button" title="Expand all (])">Expand all</button>
+        <button class="mini" id="collapse-all" type="button" title="Collapse all ([)">Collapse all</button>
+        <span class="sep"></span>
+        <button class="mini" id="raw-toggle" type="button" title="Toggle raw / tree view">Raw</button>
+        <button class="mini" id="copy-all" type="button" title="Copy formatted JSON">Copy</button>
+      </div>
+      <div class="scroll" id="scroll">
+        <div id="content"></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="drop-overlay" id="drop">
+    <div class="panel">
+      <h1>Drop your JSON file</h1>
+      <p>.json · .jsonc · .geojson · .ndjson</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="help" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-hidden="true">
+    <div class="modal">
+      <h2 id="help-title">JSON Viewer — shortcuts &amp; tips</h2>
+      <dl>
+        <dt>Ctrl+O</dt><dd>Open file</dd>
+        <dt>Ctrl+B</dt><dd>Toggle sidebar</dd>
+        <dt>Ctrl+F</dt><dd>Focus search</dd>
+        <dt>Ctrl+V</dt><dd>Render clipboard as JSON</dd>
+        <dt>Ctrl+S</dt><dd>Export to standalone HTML</dd>
+        <dt>[ &nbsp;/&nbsp; ]</dt><dd>Collapse all / Expand all</dd>
+        <dt>Alt+Left</dt><dd>Back (folder history)</dd>
+        <dt>Click key</dt><dd>Copy its path ($.a.b[0])</dd>
+        <dt>Click value</dt><dd>Copy the value</dd>
+        <dt>Hover row ⧉</dt><dd>Copy that node as JSON</dd>
+        <dt>?</dt><dd>Show this help</dd>
+        <dt>Esc</dt><dd>Close this dialog</dd>
+      </dl>
+      <div class="row">
+        <button type="button" id="help-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const view        = $('view');
+  const scrollEl    = $('scroll');
+  const content     = $('content');
+  const subbar      = $('subbar');
+  const dropEl      = $('drop');
+  const fileEl      = $('file');
+  const themeEl     = $('theme');
+  const fnameEl     = $('filename');
+  const statsEl     = $('docstats');
+  const toastEl     = $('toast');
+  const tocEl       = $('toc');
+  const tocListEl   = $('toc-list');
+  const tocToggleEl = $('toc-toggle');
+  const filesSectionEl = $('files-section');
+  const filesListEl    = $('files-list');
+  const helpEl       = $('help');
+  const helpCloseEl  = $('help-close');
+  const exportBtn    = $('export');
+  const backBtn      = $('back');
+  const folderBtn    = $('folder');
+  const searchEl     = $('search');
+  const searchCountEl= $('search-count');
+  const expandAllBtn = $('expand-all');
+  const collapseAllBtn = $('collapse-all');
+  const rawToggleBtn = $('raw-toggle');
+  const copyAllBtn   = $('copy-all');
+
+  /* ---------- Theme persistence ---------- */
+  const STORAGE_KEY = 'jsonviewer.theme';
+  const prefersLight = window.matchMedia &&
+    window.matchMedia('(prefers-color-scheme: light)').matches;
+  const savedTheme = localStorage.getItem(STORAGE_KEY) ||
+    (prefersLight ? 'github-light' : 'dracula');
+  document.body.dataset.theme = savedTheme;
+  themeEl.value = savedTheme;
+  themeEl.addEventListener('change', (e) => {
+    document.body.dataset.theme = e.target.value;
+    localStorage.setItem(STORAGE_KEY, e.target.value);
+  });
+
+  /* ---------- Helpers ---------- */
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => (
+      { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
+    ));
+  }
+
+  /* ---------- Tolerant JSON parsing ---------- */
+  // 1) strict JSON.parse. 2) on failure, strip // and /* *​/ comments and
+  // trailing commas (JSONC/JSON5-ish) and retry. 3) for .ndjson, parse each
+  // non-blank line and wrap in an array. Throws the original error if all fail.
+  function stripJsonc(src) {
+    let out = '';
+    let inStr = false, quote = '', esc = false;
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i], n = src[i + 1];
+      if (inStr) {
+        out += c;
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === quote) inStr = false;
+        continue;
+      }
+      if (c === '"' || c === "'") { inStr = true; quote = c; out += c; continue; }
+      if (c === '/' && n === '/') { while (i < src.length && src[i] !== '\n') i++; out += '\n'; continue; }
+      if (c === '/' && n === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i++; continue; }
+      out += c;
+    }
+    // remove trailing commas before } or ]
+    out = out.replace(/,(\s*[}\]])/g, '$1');
+    return out;
+  }
+
+  function parseAny(text, name) {
+    const ext = (name || '').toLowerCase().split('.').pop();
+    // NDJSON / JSON Lines
+    if (ext === 'ndjson' || ext === 'jsonl') {
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      const arr = lines.map(l => JSON.parse(l));
+      return { data: arr, repaired: false, ndjson: true };
+    }
+    try {
+      return { data: JSON.parse(text), repaired: false };
+    } catch (firstErr) {
+      // Try NDJSON heuristic: multiple top-level values on separate lines
+      try {
+        const lines = text.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length > 1) {
+          const arr = lines.map(l => JSON.parse(l));
+          return { data: arr, repaired: false, ndjson: true };
+        }
+      } catch {}
+      // Try JSONC/JSON5-ish repair
+      try {
+        return { data: JSON.parse(stripJsonc(text)), repaired: true };
+      } catch {}
+      firstErr._raw = text;
+      throw firstErr;
+    }
+  }
+
+  /* ---------- Value typing ---------- */
+  function valType(v) {
+    if (v === null) return 'null';
+    if (Array.isArray(v)) return 'array';
+    return typeof v; // object, string, number, boolean
+  }
+  function isContainer(v) { return v !== null && typeof v === 'object'; }
+
+  // Short inline preview shown next to a collapsed container.
+  function previewOf(v) {
+    if (Array.isArray(v)) {
+      return v.length === 0 ? '' : `${v.length} item${v.length === 1 ? '' : 's'}`;
+    }
+    const keys = Object.keys(v);
+    return keys.length === 0 ? '' : `${keys.length} key${keys.length === 1 ? '' : 's'}`;
+  }
+
+  function formatScalar(v) {
+    const t = valType(v);
+    if (t === 'string') return JSON.stringify(v); // quoted, escapes intact
+    if (t === 'null') return 'null';
+    return String(v);
+  }
+
+  /* ---------- Path building / copy ---------- */
+  const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+  function joinPath(parent, key, isIndex) {
+    if (isIndex) return `${parent}[${key}]`;
+    if (IDENT.test(key)) return `${parent}.${key}`;
+    return `${parent}[${JSON.stringify(key)}]`;
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+      }
+      return true;
+    } catch { return false; }
+  }
+
+  /* ---------- SVG glyphs ---------- */
+  const CARET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>';
+  const COPY_SVG  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+  /* ---------- State ---------- */
+  let currentData = undefined;   // parsed JSON value
+  let currentText = '';          // raw source text
+  let currentName = '';          // filename
+  let rawMode = false;
+  let pretty = '';               // JSON.stringify(currentData, null, 2)
+  const AUTO_EXPAND_DEPTH = 1;   // root + first level open on load
+
+  /* ---------- Tree building ---------- */
+  // Build a node element for (key, value). `key` is null for the root.
+  // Children of containers are built lazily on first expand.
+  function makeNode(key, value, parentPath, isIndex, depth) {
+    const node = document.createElement('div');
+    node.className = 'node';
+    const container = isContainer(value);
+    node.classList.add(container ? 'container' : 'leaf');
+
+    const path = key === null ? '$' : joinPath(parentPath, key, isIndex);
+    node._value = value;
+    node._path = path;
+    node._key = key;
+    node._isIndex = isIndex;
+    node._depth = depth;
+    node._built = false;
+
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    // caret
+    const caret = document.createElement('span');
+    caret.className = 'caret';
+    caret.innerHTML = CARET_SVG;
+    row.appendChild(caret);
+
+    // key
+    if (key !== null) {
+      const k = document.createElement('span');
+      k.className = 'k' + (isIndex ? ' idx' : '');
+      k.textContent = isIndex ? String(key) : JSON.stringify(key);
+      k.title = 'Click to copy path';
+      k.addEventListener('click', (e) => {
+        e.stopPropagation();
+        copyText(path).then(ok => toast(ok ? 'Copied path: ' + path : 'Copy failed'));
+      });
+      row.appendChild(k);
+      const colon = document.createElement('span');
+      colon.className = 'colon';
+      colon.textContent = ': ';
+      row.appendChild(colon);
+    }
+
+    if (container) {
+      const isArr = Array.isArray(value);
+      const open = document.createElement('span');
+      open.className = 'punc';
+      open.textContent = isArr ? '[' : '{';
+      row.appendChild(open);
+
+      const prev = document.createElement('span');
+      prev.className = 'preview';
+      const pv = previewOf(value);
+      prev.innerHTML = pv ? ` <span class="count">${pv}</span> ` : '';
+      row.appendChild(prev);
+
+      const closeInline = document.createElement('span');
+      closeInline.className = 'close-inline punc';
+      closeInline.textContent = isArr ? ']' : '}';
+      row.appendChild(closeInline);
+
+      // children + closing brace (shown when expanded)
+      const children = document.createElement('div');
+      children.className = 'children';
+      const closing = document.createElement('div');
+      closing.className = 'row closing';
+      const closingCaret = document.createElement('span');
+      closingCaret.className = 'caret';
+      closingCaret.innerHTML = CARET_SVG;
+      const closingPunc = document.createElement('span');
+      closingPunc.className = 'punc';
+      closingPunc.textContent = isArr ? ']' : '}';
+      closing.appendChild(closingCaret);
+      closing.appendChild(closingPunc);
+
+      node.appendChild(row);
+      node.appendChild(children);
+      node.appendChild(closing);
+      node.classList.add('collapsed');
+
+      const empty = (isArr ? value.length : Object.keys(value).length) === 0;
+      if (empty) {
+        caret.style.visibility = 'hidden';
+        prev.innerHTML = '';
+        node.classList.add('leaf');
+      } else {
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.row-copy') || e.target.closest('.k') || e.target.closest('.v')) return;
+          if (window.getSelection && String(window.getSelection())) return;
+          toggle(node);
+        });
+        closing.addEventListener('click', () => toggle(node));
+      }
+    } else {
+      const v = document.createElement('span');
+      v.className = 'v v-' + valType(value);
+      v.textContent = formatScalar(value);
+      v.title = 'Click to copy value';
+      v.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const raw = typeof value === 'string' ? value : formatScalar(value);
+        copyText(raw).then(ok => toast(ok ? 'Copied value' : 'Copy failed'));
+      });
+      row.appendChild(v);
+      node.appendChild(row);
+    }
+
+    // copy-node button
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'row-copy';
+    copyBtn.type = 'button';
+    copyBtn.title = 'Copy node as JSON';
+    copyBtn.setAttribute('aria-label', 'Copy node as JSON');
+    copyBtn.innerHTML = COPY_SVG;
+    copyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const text = JSON.stringify(value, null, 2);
+      copyText(text).then(ok => {
+        if (!ok) { toast('Copy failed'); return; }
+        copyBtn.classList.add('copied');
+        copyBtn.innerHTML = CHECK_SVG;
+        setTimeout(() => { copyBtn.classList.remove('copied'); copyBtn.innerHTML = COPY_SVG; }, 1300);
+      });
+    });
+    row.appendChild(copyBtn);
+
+    return node;
+  }
+
+  function buildChildren(node) {
+    if (node._built) return;
+    node._built = true;
+    const value = node._value;
+    const frag = document.createDocumentFragment();
+    const childrenEl = node.querySelector(':scope > .children');
+    if (Array.isArray(value)) {
+      value.forEach((v, i) => frag.appendChild(makeNode(i, v, node._path, true, node._depth + 1)));
+    } else {
+      for (const [k, v] of Object.entries(value)) {
+        frag.appendChild(makeNode(k, v, node._path, false, node._depth + 1));
+      }
+    }
+    childrenEl.appendChild(frag);
+  }
+
+  function expandNode(node) {
+    if (!node.classList.contains('container') || node.classList.contains('leaf')) return;
+    buildChildren(node);
+    node.classList.remove('collapsed');
+  }
+  function collapseNode(node) {
+    if (!node.classList.contains('container')) return;
+    node.classList.add('collapsed');
+  }
+  function toggle(node) {
+    if (node.classList.contains('collapsed')) expandNode(node); else collapseNode(node);
+  }
+
+  function autoExpand(node, depth) {
+    if (depth < 0) return;
+    if (node.classList.contains('container') && !node.classList.contains('leaf')) {
+      expandNode(node);
+      if (depth > 0) {
+        node.querySelectorAll(':scope > .children > .node').forEach(ch => autoExpand(ch, depth - 1));
+      }
+    }
+  }
+
+  function renderTree() {
+    content.innerHTML = '';
+    const root = makeNode(null, currentData, '$', false, 0);
+    root.dataset.root = '1';
+    content.appendChild(root);
+    autoExpand(root, AUTO_EXPAND_DEPTH);
+    return root;
+  }
+
+  /* ---------- Expand / collapse all ---------- */
+  function expandAll() {
+    const root = content.querySelector('.node');
+    if (!root) return;
+    let n = 0;
+    const stack = [root];
+    while (stack.length) {
+      const node = stack.pop();
+      if (node.classList.contains('container') && !node.classList.contains('leaf')) {
+        expandNode(node);
+        n++;
+        node.querySelectorAll(':scope > .children > .node').forEach(c => stack.push(c));
+        if (n > 50000) { toast('Stopped — too many nodes to expand'); break; }
+      }
+    }
+  }
+  function collapseAll() {
+    const root = content.querySelector('.node');
+    if (!root) return;
+    content.querySelectorAll('.node.container').forEach(n => n.classList.add('collapsed'));
+    // keep root open so something is visible
+    expandNode(root);
+    collapseRootChildren(root);
+    scrollEl.scrollTop = 0;
+  }
+  function collapseRootChildren(root) {
+    root.querySelectorAll(':scope > .children > .node.container').forEach(n => n.classList.add('collapsed'));
+  }
+
+  /* ---------- Outline (sidebar) ---------- */
+  const OUTLINE_CAP = 500;
+  let outlineObserver = null;
+
+  function buildOutline() {
+    if (outlineObserver) { outlineObserver.disconnect(); outlineObserver = null; }
+    tocListEl.innerHTML = '';
+    const root = content.querySelector('.node[data-root]');
+    if (!root || !isContainer(currentData)) { updateSidebarToggle(); return; }
+    const topNodes = Array.from(root.querySelectorAll(':scope > .children > .node'));
+    if (!topNodes.length) { updateSidebarToggle(); return; }
+
+    const frag = document.createDocumentFragment();
+    let id = 0;
+    const observed = [];
+    topNodes.slice(0, OUTLINE_CAP).forEach(node => {
+      node.id = node.id || ('jn-' + (id++));
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = '#' + node.id;
+      a.dataset.target = node.id;
+      const keyLabel = node._isIndex ? `[${node._key}]` : JSON.stringify(node._key);
+      const t = valType(node._value);
+      let typeLabel;
+      if (t === 'array') typeLabel = `[${node._value.length}]`;
+      else if (t === 'object') typeLabel = `{${Object.keys(node._value).length}}`;
+      else typeLabel = t;
+      a.innerHTML = `<span class="ol-key">${escapeHtml(keyLabel)}</span><span class="ol-type">${escapeHtml(typeLabel)}</span>`;
+      a.title = node._path;
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setActiveOutline(a);
+      });
+      li.appendChild(a);
+      frag.appendChild(li);
+      observed.push(node);
+    });
+    if (topNodes.length > OUTLINE_CAP) {
+      const li = document.createElement('li');
+      li.className = 'toc-more';
+      li.textContent = `+ ${topNodes.length - OUTLINE_CAP} more…`;
+      frag.appendChild(li);
+    }
+    tocListEl.appendChild(frag);
+    updateSidebarToggle();
+
+    const linkById = new Map(
+      Array.from(tocListEl.querySelectorAll('a')).map(a => [a.dataset.target, a])
+    );
+    outlineObserver = new IntersectionObserver((entries) => {
+      const visible = entries.filter(en => en.isIntersecting)
+        .sort((a, b) => a.target.offsetTop - b.target.offsetTop);
+      if (visible.length) {
+        const link = linkById.get(visible[0].target.id);
+        if (link) setActiveOutline(link);
+      }
+    }, { root: scrollEl, rootMargin: '0px 0px -75% 0px', threshold: 0 });
+    observed.forEach(n => outlineObserver.observe(n));
+  }
+
+  function setActiveOutline(link) {
+    tocListEl.querySelectorAll('a.active').forEach(a => a.classList.remove('active'));
+    link.classList.add('active');
+    const listRect = tocListEl.getBoundingClientRect();
+    const linkRect = link.getBoundingClientRect();
+    if (linkRect.top < listRect.top || linkRect.bottom > listRect.bottom) {
+      link.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  /* ---------- Sidebar collapse ---------- */
+  const TOC_COLLAPSED_KEY = 'jsonviewer.tocCollapsed';
+  function setTocCollapsed(collapsed, { persist = true } = {}) {
+    tocEl.classList.toggle('collapsed', collapsed);
+    tocToggleEl.setAttribute('aria-expanded', String(!collapsed));
+    if (persist) localStorage.setItem(TOC_COLLAPSED_KEY, collapsed ? '1' : '0');
+  }
+  tocToggleEl.addEventListener('click', () => {
+    if (tocToggleEl.disabled) return;
+    setTocCollapsed(!tocEl.classList.contains('collapsed'));
+  });
+  function updateSidebarToggle() {
+    const hasFiles = !filesSectionEl.hidden && filesListEl.children.length > 0;
+    const hasOutline = tocListEl.children.length > 0;
+    const hasAny = hasFiles || hasOutline;
+    tocToggleEl.disabled = !hasAny;
+    if (!hasAny) setTocCollapsed(true, { persist: false });
+  }
+
+  /* ---------- Raw view ---------- */
+  function syntaxHighlight(json) {
+    // Escape only & < > — quotes are safe in element text content and must stay
+    // literal so the tokenizer below can match string/key boundaries.
+    const esc = json.replace(/[&<>]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;' }[c]));
+    return esc.replace(
+      /("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?)/g,
+      (m) => {
+        let cls = 'tok-number';
+        if (/^"/.test(m)) cls = /:\s*$/.test(m) ? 'tok-key' : 'tok-string';
+        else if (/^(true|false)$/.test(m)) cls = 'tok-boolean';
+        else if (m === 'null') cls = 'tok-null';
+        return `<span class="${cls}">${m}</span>`;
+      }
+    );
+  }
+
+  function renderRaw() {
+    content.innerHTML = '';
+    const pre = document.createElement('pre');
+    pre.className = 'raw';
+    pre.innerHTML = syntaxHighlight(pretty);
+    content.appendChild(pre);
+  }
+
+  function setRawMode(on) {
+    rawMode = on;
+    rawToggleBtn.textContent = on ? 'Tree' : 'Raw';
+    rawToggleBtn.classList.toggle('active', on);
+    searchEl.disabled = on;
+    expandAllBtn.disabled = on;
+    collapseAllBtn.disabled = on;
+    if (on) {
+      renderRaw();
+    } else {
+      renderTree();
+      buildOutline();
+      if (searchEl.value.trim()) applySearch(searchEl.value);
+    }
+    scrollEl.scrollTop = 0;
+  }
+
+  /* ---------- Search / filter ---------- */
+  let searchTimer = null;
+  function onSearchInput() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => applySearch(searchEl.value), 160);
+  }
+
+  function pathStr(arr) { return arr.join(' '); }
+
+  function collectMatches(value, path, q, matches, visible) {
+    const key = path.length ? path[path.length - 1] : null;
+    let self = false;
+    if (key !== null && String(key).toLowerCase().includes(q)) self = true;
+    if (!isContainer(value)) {
+      if (String(value).toLowerCase().includes(q)) self = true;
+      if (self) addVisible(path, matches, visible);
+      return;
+    }
+    if (self) addVisible(path, matches, visible);
+    const entries = Array.isArray(value)
+      ? value.map((v, i) => [i, v])
+      : Object.entries(value);
+    for (const [k, v] of entries) {
+      collectMatches(v, path.concat(k), q, matches, visible);
+      if (matches.size > 5000) return;
+    }
+  }
+  function addVisible(path, matches, visible) {
+    matches.add(pathStr(path));
+    for (let i = 0; i <= path.length; i++) visible.add(pathStr(path.slice(0, i)));
+  }
+
+  function applySearch(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) { clearSearch(); return; }
+    if (rawMode) setRawMode(false);
+    const matches = new Set();
+    const visible = new Set();
+    visible.add(pathStr([]));
+    collectMatches(currentData, [], q, matches, visible);
+
+    if (matches.size === 0) {
+      content.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'empty';
+      div.style.height = '40vh';
+      div.innerHTML = '<h2>No matches</h2><p>Nothing matched “' + escapeHtml(query) + '”.</p>';
+      content.appendChild(div);
+      searchCountEl.textContent = '0 results';
+      tocListEl.innerHTML = ''; updateSidebarToggle();
+      return;
+    }
+
+    content.innerHTML = '';
+    const root = buildFiltered(null, currentData, [], false, 0, matches, visible, q);
+    root.dataset.root = '1';
+    content.appendChild(root);
+    const n = matches.size;
+    searchCountEl.textContent = `${n.toLocaleString()} match${n === 1 ? '' : 'es'}` + (n > 5000 ? ' (capped)' : '');
+    buildOutline();
+    scrollEl.scrollTop = 0;
+  }
+
+  function clearSearch() {
+    searchEl.value = '';
+    searchCountEl.textContent = '';
+    if (!rawMode && currentData !== undefined) {
+      renderTree();
+      buildOutline();
+    }
+  }
+
+  function highlightInto(el, text, q) {
+    const lower = text.toLowerCase();
+    let idx = lower.indexOf(q), from = 0;
+    if (idx < 0) { el.textContent = text; return; }
+    el.textContent = '';
+    while (idx >= 0) {
+      if (idx > from) el.appendChild(document.createTextNode(text.slice(from, idx)));
+      const mark = document.createElement('mark');
+      mark.textContent = text.slice(idx, idx + q.length);
+      el.appendChild(mark);
+      from = idx + q.length;
+      idx = lower.indexOf(q, from);
+    }
+    if (from < text.length) el.appendChild(document.createTextNode(text.slice(from)));
+  }
+
+  function buildPathStr(pathArr) {
+    let p = '$';
+    for (const k of pathArr) p = joinPath(p, k, typeof k === 'number');
+    return p;
+  }
+
+  // Build a filtered, fully-expanded node tree limited to `visible` paths.
+  function buildFiltered(key, value, pathArr, isIndex, depth, matches, visible, q) {
+    const parentPathStr = buildPathStr(pathArr.slice(0, -1));
+    const node = makeNode(key, value, parentPathStr, isIndex, depth);
+    // makeNode already built the row; for containers we override children with filtered set
+    if (isContainer(value) && !node.classList.contains('leaf')) {
+      const childrenEl = node.querySelector(':scope > .children');
+      const entries = Array.isArray(value) ? value.map((v, i) => [i, v]) : Object.entries(value);
+      const visibleChildren = entries.filter(([k]) => visible.has(pathStr(pathArr.concat(k))));
+      if (visibleChildren.length) {
+        node._built = true;
+        const frag = document.createDocumentFragment();
+        for (const [k, v] of visibleChildren) {
+          frag.appendChild(buildFiltered(k, v, pathArr.concat(k), Array.isArray(value), depth + 1, matches, visible, q));
+        }
+        childrenEl.appendChild(frag);
+        node.classList.remove('collapsed');
+      }
+      // else: leave collapsed & lazy (children build on manual expand)
+    }
+    // highlight matched key / value text
+    if (matches.has(pathStr(pathArr))) {
+      const kEl = node.querySelector(':scope > .row > .k');
+      if (kEl && kEl.textContent.toLowerCase().includes(q)) highlightInto(kEl, kEl.textContent, q);
+      const vEl = node.querySelector(':scope > .row > .v');
+      if (vEl && vEl.textContent.toLowerCase().includes(q)) highlightInto(vEl, vEl.textContent, q);
+    }
+    return node;
+  }
+
+  /* ---------- Doc stats ---------- */
+  function computeStats(value) {
+    let nodes = 0, leaves = 0, maxDepth = 0;
+    (function walk(v, d) {
+      nodes++;
+      if (d > maxDepth) maxDepth = d;
+      if (isContainer(v)) {
+        const entries = Array.isArray(v) ? v : Object.values(v);
+        for (const c of entries) walk(c, d + 1);
+      } else leaves++;
+    })(value, 0);
+    return { nodes, leaves, maxDepth };
+  }
+  function bytesLabel(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+  function updateDocStats() {
+    if (currentData === undefined) { statsEl.textContent = ''; return; }
+    const { nodes, maxDepth } = computeStats(currentData);
+    let size = 0;
+    try { size = new Blob([currentText]).size; } catch { size = currentText.length; }
+    statsEl.textContent = `${nodes.toLocaleString()} nodes · ${maxDepth} deep · ${bytesLabel(size)}`;
+  }
+
+  /* ---------- Main render ---------- */
+  function render(text, name) {
+    currentText = text;
+    currentName = name || '';
+    fnameEl.textContent = name || '';
+    searchEl.value = '';
+    searchCountEl.textContent = '';
+
+    let parsed;
+    try {
+      parsed = parseAny(text, name);
+    } catch (err) {
+      currentData = undefined;
+      pretty = '';
+      subbar.classList.add('hidden');
+      exportBtn.disabled = true;
+      tocListEl.innerHTML = '';
+      filesListEl.innerHTML = '';
+      renderError(err, text);
+      statsEl.textContent = '';
+      document.title = (name ? name + ' — ' : '') + 'JSON Viewer';
+      updateSidebarToggle();
+      return;
+    }
+
+    currentData = parsed.data;
+    pretty = JSON.stringify(currentData, null, 2);
+    rawMode = false;
+    rawToggleBtn.textContent = 'Raw';
+    rawToggleBtn.classList.remove('active');
+    searchEl.disabled = false;
+    expandAllBtn.disabled = false;
+    collapseAllBtn.disabled = false;
+
+    subbar.classList.remove('hidden');
+    exportBtn.disabled = false;
+
+    renderTree();
+    buildOutline();
+    updateDocStats();
+    scrollEl.scrollTop = 0;
+
+    const base = name ? String(name).split('/').pop() : '';
+    document.title = base ? `${base} — JSON Viewer` : 'JSON Viewer';
+
+    // restore sidebar collapse preference (single-file mode only)
+    if (!dirHandle) {
+      const stored = localStorage.getItem(TOC_COLLAPSED_KEY);
+      if (tocListEl.children.length) setTocCollapsed(stored === '1', { persist: false });
+    }
+
+    if (parsed.ndjson) toast('Parsed as NDJSON — ' + currentData.length + ' records');
+    else if (parsed.repaired) toast('Loaded with JSONC repair (comments / trailing commas)');
+  }
+
+  function renderError(err, text) {
+    content.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'err';
+    const msg = (err && err.message) ? err.message : String(err);
+    // V8 includes "position N" / "line L column C" in the message
+    let snippet = '';
+    const posM = /position (\d+)/.exec(msg);
+    if (posM && text) {
+      const pos = Number(posM[1]);
+      const before = text.slice(0, pos);
+      const line = before.split('\n').length;
+      const col = pos - (before.lastIndexOf('\n') + 1);
+      const lines = text.split('\n');
+      const start = Math.max(0, line - 3), end = Math.min(lines.length, line + 2);
+      const out = [];
+      for (let i = start; i < end; i++) {
+        const num = String(i + 1).padStart(4, ' ');
+        const isErr = (i + 1) === line;
+        const safe = escapeHtml(lines[i]);
+        out.push(`<span class="${isErr ? 'errline' : ''}">${num} | ${safe}</span>`);
+        if (isErr) out.push(`<span class="caret">     | ${' '.repeat(Math.max(0, col))}^</span>`);
+      }
+      snippet = out.join('\n');
+    }
+    wrap.innerHTML =
+      `<h3>Invalid JSON</h3><p>${escapeHtml(msg)}</p>` +
+      (snippet ? `<pre>${snippet}</pre>` : '');
+    content.appendChild(wrap);
+  }
+
+  /* ---------- Export to standalone HTML ---------- */
+  const EXPORT_CSS_VARS = [
+    '--bg','--bg-elev','--fg','--muted','--accent','--accent-2',
+    '--border','--code-bg','--link','--quote','--selection',
+    '--radius','--mono','--sans','--shadow'
+  ];
+
+  // Serialize the value into nested <details>/<summary> — natively collapsible,
+  // zero JavaScript in the exported file.
+  function exportNodeHtml(key, value, isIndex) {
+    const keyHtml = key === null ? '' :
+      `<span class="k${isIndex ? ' idx' : ''}">${escapeHtml(isIndex ? String(key) : JSON.stringify(key))}</span><span class="colon">: </span>`;
+    if (!isContainer(value)) {
+      return `<div class="leaf">${keyHtml}<span class="v v-${valType(value)}">${escapeHtml(formatScalar(value))}</span></div>`;
+    }
+    const isArr = Array.isArray(value);
+    const entries = isArr ? value.map((v, i) => [i, v]) : Object.entries(value);
+    if (!entries.length) {
+      return `<div class="leaf">${keyHtml}<span class="punc">${isArr ? '[]' : '{}'}</span></div>`;
+    }
+    const pv = previewOf(value);
+    const inner = entries.map(([k, v]) => exportNodeHtml(k, v, isArr)).join('');
+    const open = key === null ? ' open' : '';
+    return `<details${open}><summary>${keyHtml}<span class="punc">${isArr ? '[' : '{'}</span>` +
+      `<span class="preview"> <span class="count">${pv}</span> </span><span class="punc">${isArr ? ']' : '}'}</span></summary>` +
+      `<div class="children">${inner}</div><div class="closing"><span class="punc">${isArr ? ']' : '}'}</span></div></details>`;
+  }
+
+  function exportHtml() {
+    if (exportBtn.disabled || currentData === undefined) return;
+    const computed = getComputedStyle(document.body);
+    const vars = EXPORT_CSS_VARS
+      .map(v => `  ${v}: ${computed.getPropertyValue(v).trim()};`).join('\n');
+    const base = (currentName || 'data').split('/').pop().replace(/\.[^.]+$/, '') || 'data';
+    const treeHtml = exportNodeHtml(null, currentData, false);
+
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(base)} — JSON</title>
+<style>
+:root {
+${vars}
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: var(--sans); color: var(--fg); background: var(--bg); padding: 32px 24px 80px; }
+.wrap { max-width: 1000px; margin: 0 auto; }
+h1 { font-size: 18px; font-weight: 700; margin: 0 0 18px; font-family: var(--mono); color: var(--muted); }
+.tree, details, .leaf { font-family: var(--mono); font-size: 13.5px; line-height: 1.6; }
+details { }
+summary { cursor: pointer; list-style: none; border-radius: 5px; padding: 1px 2px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "▸"; color: var(--muted); display: inline-block; width: 1.1em; }
+details[open] > summary::before { content: "▾"; }
+.leaf { padding: 1px 2px 1px calc(1.1em + 2px); }
+details > .children { padding-left: 16px; border-left: 1px solid var(--border); margin-left: 4px; }
+details[open] > summary > .preview { display: none; }
+details > .closing { display: none; padding-left: 2px; }
+details[open] > .closing { display: block; }
+.k { color: var(--accent); } .k.idx { color: var(--muted); }
+.colon { color: var(--muted); }
+.punc { color: var(--muted); }
+.preview { color: var(--muted); } .preview .count { font-style: italic; }
+.v-string { color: var(--link); }
+.v-number { color: var(--accent-2); }
+.v-boolean { color: var(--accent-2); font-weight: 600; }
+.v-null { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>${escapeHtml((currentName || 'data').split('/').pop())}</h1>
+<div class="tree">${treeHtml}</div>
+</div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${base}.html`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Exported HTML');
+  }
+  exportBtn.addEventListener('click', exportHtml);
+
+  /* ---------- Sub-toolbar wiring ---------- */
+  searchEl.addEventListener('input', onSearchInput);
+  searchEl.addEventListener('keydown', (e) => { if (e.key === 'Escape') { searchEl.value=''; clearSearch(); searchEl.blur(); } });
+  expandAllBtn.addEventListener('click', () => { if (!expandAllBtn.disabled) expandAll(); });
+  collapseAllBtn.addEventListener('click', () => { if (!collapseAllBtn.disabled) collapseAll(); });
+  rawToggleBtn.addEventListener('click', () => setRawMode(!rawMode));
+  copyAllBtn.addEventListener('click', () => {
+    if (currentData === undefined) return;
+    copyText(pretty).then(ok => toast(ok ? 'Copied formatted JSON' : 'Copy failed'));
+  });
+
+  /* ---------- Folder mode ---------- */
+  const FILE_ENUM_MAX_DEPTH = 8;
+  const FILE_ENUM_SKIP_DIRS = new Set(['node_modules', '.git', '.svn', '.hg', 'dist', 'build']);
+  const JSON_EXT = /\.(json|jsonc|json5|geojson|ndjson|jsonl|webmanifest|har)$/i;
+
+  let dirHandle = null;
+  let currentPath = '';
+  let navStack = [];
+  let navIndex = -1;
+
+  function updateBackBtn() {
+    backBtn.disabled = !(dirHandle && navIndex > 0);
+    backBtn.hidden = !dirHandle;
+  }
+  function clearFolderState() {
+    dirHandle = null; currentPath = ''; navStack = []; navIndex = -1;
+    if (filesSectionEl) { filesSectionEl.hidden = true; filesListEl.innerHTML = ''; }
+    updateBackBtn();
+  }
+  function pushNav(path) {
+    if (navIndex < navStack.length - 1) navStack = navStack.slice(0, navIndex + 1);
+    if (navStack[navStack.length - 1] !== path) { navStack.push(path); navIndex = navStack.length - 1; }
+    updateBackBtn();
+  }
+
+  async function enumerateJsonFiles(dir, prefix = '', out = [], depth = 0) {
+    if (depth > FILE_ENUM_MAX_DEPTH) return out;
+    try {
+      for await (const [name, entry] of dir.entries()) {
+        if (name.startsWith('.')) continue;
+        const path = prefix ? `${prefix}/${name}` : name;
+        if (entry.kind === 'directory') {
+          if (FILE_ENUM_SKIP_DIRS.has(name)) continue;
+          await enumerateJsonFiles(entry, path, out, depth + 1);
+        } else if (JSON_EXT.test(name)) out.push(path);
+      }
+    } catch {}
+    return out;
+  }
+
+  async function buildFileList() {
+    if (!dirHandle) { filesSectionEl.hidden = true; filesListEl.innerHTML = ''; updateSidebarToggle(); return; }
+    const files = await enumerateJsonFiles(dirHandle);
+    files.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    filesListEl.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for (const path of files) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = '#'; a.title = path; a.dataset.path = path;
+      a.innerHTML = `<span class="ol-key">${escapeHtml(path)}</span>`;
+      if (path === currentPath) a.classList.add('active');
+      a.addEventListener('click', (e) => { e.preventDefault(); loadByPath('/' + path); });
+      li.appendChild(a); frag.appendChild(li);
+    }
+    filesListEl.appendChild(frag);
+    filesSectionEl.hidden = files.length === 0;
+    updateSidebarToggle();
+  }
+
+  function setActiveFile(path) {
+    if (filesSectionEl.hidden) return;
+    filesListEl.querySelectorAll('a.active').forEach(a => a.classList.remove('active'));
+    if (!path) return;
+    const link = filesListEl.querySelector(`a[data-path="${CSS.escape(path)}"]`);
+    if (link) {
+      link.classList.add('active');
+      const lr = filesListEl.getBoundingClientRect(), ar = link.getBoundingClientRect();
+      if (ar.top < lr.top || ar.bottom > lr.bottom) link.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  async function resolveRelative(rel) {
+    if (!dirHandle) return null;
+    const pathPart = rel.replace(/^\//, '');
+    if (!pathPart) return null;
+    const parts = pathPart.split('/');
+    const norm = [];
+    for (const raw of parts) {
+      let seg; try { seg = decodeURIComponent(raw); } catch { seg = raw; }
+      if (!seg || seg === '.') continue;
+      if (seg === '..') { if (norm.length) norm.pop(); continue; }
+      norm.push(seg);
+    }
+    if (!norm.length) return null;
+    const name = norm.pop();
+    let dir = dirHandle;
+    for (const seg of norm) { try { dir = await dir.getDirectoryHandle(seg); } catch { return null; } }
+    return { dir, name, fullPath: [...norm, name].join('/') };
+  }
+
+  async function loadByPath(path, { skipPush = false } = {}) {
+    if (!dirHandle) return false;
+    const r = await resolveRelative(path);
+    if (!r) { toast('File not found: ' + path); return false; }
+    let text;
+    try {
+      const fh = await r.dir.getFileHandle(r.name);
+      const file = await fh.getFile();
+      text = await file.text();
+    } catch { toast('Could not open ' + r.name); return false; }
+    currentPath = r.fullPath;
+    render(text, r.fullPath);
+    if (skipPush) updateBackBtn(); else pushNav(r.fullPath);
+    setActiveFile(r.fullPath);
+    return true;
+  }
+
+  async function openFolderHandle(handle) {
+    clearFolderState();
+    dirHandle = handle;
+    await buildFileList();
+    setTocCollapsed(false);
+    const first = filesListEl.querySelector('a[data-path]');
+    if (!first) {
+      toast('No JSON files found in folder');
+      updateBackBtn();
+      return;
+    }
+    await loadByPath('/' + first.dataset.path);
+    toast('Folder opened — pick a file from the sidebar');
+  }
+
+  async function openFolderViaPicker() {
+    if (!window.showDirectoryPicker) { toast('Folder open requires Chrome or Edge'); return; }
+    try {
+      const h = await window.showDirectoryPicker({ mode: 'read' });
+      await openFolderHandle(h);
+    } catch (e) { if (e && e.name !== 'AbortError') console.error(e); }
+  }
+
+  async function goBack() {
+    if (!dirHandle || navIndex <= 0) return;
+    navIndex--;
+    await loadByPath(navStack[navIndex], { skipPush: true });
+  }
+  backBtn.addEventListener('click', goBack);
+  folderBtn.addEventListener('click', openFolderViaPicker);
+
+  /* ---------- File handling ---------- */
+  function readFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => render(String(reader.result || ''), file.name);
+    reader.onerror = () => toast('Could not read file');
+    reader.readAsText(file);
+  }
+  fileEl.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) { clearFolderState(); readFile(f); }
+    fileEl.value = '';
+  });
+
+  /* ---------- Drag & drop ---------- */
+  let dragDepth = 0;
+  function isFileDrag(e) {
+    return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  }
+  window.addEventListener('dragenter', (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault(); dragDepth++; dropEl.classList.add('show');
+  });
+  window.addEventListener('dragover', (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (!isFileDrag(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropEl.classList.remove('show');
+  });
+  window.addEventListener('drop', async (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault(); dragDepth = 0; dropEl.classList.remove('show');
+    const items = e.dataTransfer.items;
+    if (items && items.length && typeof items[0].getAsFileSystemHandle === 'function') {
+      try {
+        const handle = await items[0].getAsFileSystemHandle();
+        if (handle && handle.kind === 'directory') { await openFolderHandle(handle); return; }
+        if (handle && handle.kind === 'file') { clearFolderState(); readFile(await handle.getFile()); return; }
+      } catch {}
+    }
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) { clearFolderState(); readFile(f); }
+  });
+
+  /* ---------- Toast ---------- */
+  let toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1900);
+  }
+
+  /* ---------- Load from URL hash (#json=base64&name=…) ---------- */
+  function loadFromHash() {
+    const raw = location.hash.replace(/^#/, '');
+    if (!raw) return false;
+    const params = new URLSearchParams(raw);
+    const b64 = params.get('json');
+    if (!b64) return false;
+    try {
+      let s = b64.replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      const bin = atob(s);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const text = new TextDecoder('utf-8').decode(bytes);
+      const nameRaw = params.get('name');
+      const name = nameRaw ? decodeURIComponent(nameRaw) : 'data.json';
+      clearFolderState();
+      render(text, name);
+      return true;
+    } catch (err) {
+      console.error('Failed to decode JSON from hash', err);
+      toast('Could not decode JSON from URL');
+      return false;
+    }
+  }
+  window.addEventListener('hashchange', loadFromHash);
+
+  /* ---------- Service worker ---------- */
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
+    });
+  }
+
+  /* ---------- PWA file handler ---------- */
+  if ('launchQueue' in window) {
+    launchQueue.setConsumer(async (params) => {
+      if (!params || !params.files || !params.files.length) return;
+      try {
+        const fh = params.files[0];
+        if (fh.kind === 'directory') { await openFolderHandle(fh); return; }
+        clearFolderState();
+        readFile(await fh.getFile());
+      } catch (e) { console.error(e); }
+    });
+  }
+
+  /* ---------- Empty state + sample ---------- */
+  const emptyHtml = `<div class="empty">
+    <div class="glyph">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1"/>
+        <path d="M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/>
+      </svg>
+    </div>
+    <h2>Drop a JSON file anywhere</h2>
+    <p>Or click <strong>Open…</strong> to pick one, <strong>Folder…</strong> to browse a directory, or <strong>Sample</strong> to take a look around.</p>
+    <div class="hint">.json · .jsonc · .geojson · .ndjson</div>
+  </div>`;
+
+  const sampleJson = `{
+  "name": "json-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A single-file, offline-capable JSON tree viewer.",
+  "pwa": true,
+  "themes": 10,
+  "dependencies": null,
+  "author": {
+    "name": "gp-migam",
+    "email": "you@example.com",
+    "url": "https://example.com"
+  },
+  "features": [
+    "Drag & drop",
+    "Collapsible tree",
+    "Search keys & values",
+    "Syntax-highlighted raw view",
+    "Copy node / path / value",
+    "Export to standalone HTML"
+  ],
+  "shortcuts": {
+    "open": "Ctrl+O",
+    "search": "Ctrl+F",
+    "toggleSidebar": "Ctrl+B",
+    "export": "Ctrl+S",
+    "expandAll": "]",
+    "collapseAll": "["
+  },
+  "stats": {
+    "files": 1,
+    "linesOfCode": 1200,
+    "buildStep": false,
+    "scores": [9.6, 9.8, 10, 9.9],
+    "nested": {
+      "deeper": {
+        "deepest": {
+          "value": "you found me",
+          "emoji": "🪆"
+        }
+      }
+    }
+  },
+  "mixedArray": [
+    1,
+    "two",
+    true,
+    null,
+    { "k": "v" },
+    [10, 20, 30]
+  ]
+}`;
+
+  $('sample').addEventListener('click', () => { clearFolderState(); render(sampleJson, 'sample.json'); });
+
+  /* ---------- Paste ---------- */
+  window.addEventListener('paste', (e) => {
+    if (helpEl.classList.contains('show')) return;
+    const text = e.clipboardData && e.clipboardData.getData('text');
+    if (!text) return;
+    const t = text.trim();
+    if (t.startsWith('{') || t.startsWith('[') || /^("|-?\d|true|false|null)/.test(t)) {
+      clearFolderState();
+      render(text, 'pasted.json');
+      toast('Rendered pasted JSON');
+    }
+  });
+
+  /* ---------- Help modal ---------- */
+  function isEditableTarget(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  }
+  function showHelp() { helpEl.classList.add('show'); helpEl.setAttribute('aria-hidden', 'false'); helpCloseEl.focus(); }
+  function hideHelp() { helpEl.classList.remove('show'); helpEl.setAttribute('aria-hidden', 'true'); }
+  helpCloseEl.addEventListener('click', hideHelp);
+  helpEl.addEventListener('click', (e) => { if (e.target === helpEl) hideHelp(); });
+
+  /* ---------- Keyboard ---------- */
+  window.addEventListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); fileEl.click(); return; }
+    if (mod && e.key.toLowerCase() === 's') { if (!exportBtn.disabled) { e.preventDefault(); exportHtml(); } return; }
+    if (mod && e.key.toLowerCase() === 'b') { if (!tocToggleEl.disabled) { e.preventDefault(); setTocCollapsed(!tocEl.classList.contains('collapsed')); } return; }
+    if (mod && e.key.toLowerCase() === 'f') {
+      if (!subbar.classList.contains('hidden') && !searchEl.disabled) { e.preventDefault(); searchEl.focus(); searchEl.select(); }
+      return;
+    }
+    if (e.altKey && e.key === 'ArrowLeft' && dirHandle && navIndex > 0) { e.preventDefault(); goBack(); return; }
+    if (e.key === 'Escape' && helpEl.classList.contains('show')) { e.preventDefault(); hideHelp(); return; }
+    if (isEditableTarget(e.target)) return;
+    if (e.key === ']' && !mod && !e.altKey) { if (!expandAllBtn.disabled) { e.preventDefault(); expandAll(); } return; }
+    if (e.key === '[' && !mod && !e.altKey) { if (!collapseAllBtn.disabled) { e.preventDefault(); collapseAll(); } return; }
+    if (e.key === '?' && !mod && !e.altKey) {
+      e.preventDefault();
+      if (helpEl.classList.contains('show')) hideHelp(); else showHelp();
+    }
+  });
+
+  /* ---------- Boot ---------- */
+  if (!loadFromHash()) {
+    content.innerHTML = emptyHtml;
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+{
+  "name": "json-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A single-file, offline-capable JSON tree viewer.",
+  "pwa": true,
+  "themes": 10,
+  "dependencies": null,
+  "author": {
+    "name": "gp-migam",
+    "email": "you@example.com",
+    "url": "https://example.com"
+  },
+  "features": [
+    "Drag & drop",
+    "Collapsible tree",
+    "Search keys & values",
+    "Syntax-highlighted raw view",
+    "Copy node / path / value",
+    "Export to standalone HTML"
+  ],
+  "shortcuts": {
+    "open": "Ctrl+O",
+    "search": "Ctrl+F",
+    "toggleSidebar": "Ctrl+B",
+    "export": "Ctrl+S",
+    "expandAll": "]",
+    "collapseAll": "["
+  },
+  "stats": {
+    "files": 1,
+    "linesOfCode": 1200,
+    "buildStep": false,
+    "scores": [9.6, 9.8, 10, 9.9],
+    "nested": {
+      "deeper": {
+        "deepest": {
+          "value": "you found me",
+          "emoji": "🪆"
+        }
+      }
+    }
+  },
+  "mixedArray": [
+    1,
+    "two",
+    true,
+    null,
+    { "k": "v" },
+    [10, 20, 30]
+  ]
+}
